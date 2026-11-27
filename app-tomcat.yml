@@ -1,0 +1,353 @@
+---
+# Ansible Playbook: Deploy Apache Tomcat
+# Description: Installs and configures Apache Tomcat on Linux servers
+# Target: All hosts in the 'tomcat_servers' group
+# Author: Carlos
+# Date: 2024
+
+- name: Deploy Apache Tomcat
+  hosts: all
+  become: true
+  vars_files:
+    - vars/tomcat.yml
+  
+  vars:
+    # Default Tomcat version
+    tomcat_version: "10.1.62"
+    tomcat_major_version: "{{ tomcat_version.split('.')[0] }}"
+    
+    # Tomcat user and group
+    tomcat_user: "tomcat"
+    tomcat_group: "tomcat"
+    tomcat_base: "/opt/tomcat"
+    tomcat_home: "/opt/tomcat/current"
+    tomcat_log: "/var/log/tomcat"
+    
+    # Java version
+    java_package: "openjdk-17-jdk"
+    java_home: "/usr/lib/jvm/java-17-openjdk-arm64"
+    
+    # Tomcat configuration
+    tomcat_port: 8080
+    tomcat_shutdown_port: 8005
+    tomcat_ajp_port: 8009
+    tomcat_ssl_port: 8443
+    
+    # Memory settings
+    tomcat_xms: "512m"
+    tomcat_xmx: "1024m"
+    tomcat_max_perm_size: "256m"
+    
+    # Manager credentials (for demo purposes - use vault in production)
+    tomcat_manager_user: "admin"
+    tomcat_manager_password: "admin123"
+    tomcat_manager_role: "manager-gui,admin-gui"
+    
+    # Enable SSL
+    tomcat_enable_ssl: false
+    
+    # Proxy settings
+    tomcat_behind_proxy: false
+    tomcat_proxy_name: ""
+    tomcat_proxy_port: "443"
+    tomcat_proxy_scheme: "https"
+
+  tasks:
+    # ============================================
+    # 1. SYSTEM PREPARATION
+    # ============================================
+    - name: Update apt package cache
+      apt:
+        update_cache: yes
+        cache_valid_time: 3600
+      when: ansible_facts['os_family'] == 'Debian'
+      tags: [system, packages]
+
+    - name: Install required packages
+      package:
+        name:
+          - wget
+          - curl
+          - tar
+          - unzip
+          - gzip
+          - net-tools
+          - libssl-dev
+        state: present
+      tags: [system, packages]
+
+    # ============================================
+    # 2. JAVA INSTALLATION
+    # ============================================
+    - name: Install OpenJDK
+      package:
+        name: "{{ java_package }}"
+        state: present
+      tags: [java, packages]
+
+    - name: Get Java version
+      command: java -version
+      register: java_version_output
+      changed_when: false
+      ignore_errors: yes
+      tags: [java, info]
+
+    - name: Display Java version
+      debug:
+        msg: "Java version: {{ java_version_output.stderr_lines[0] }}"
+      tags: [java, info]
+
+    # ============================================
+    # 3. TOMCAT USER AND GROUP
+    # ============================================
+    - name: Create Tomcat group
+      group:
+        name: "{{ tomcat_group }}"
+        state: present
+        system: yes
+      tags: [tomcat, user]
+
+    - name: Create Tomcat user
+      user:
+        name: "{{ tomcat_user }}"
+        group: "{{ tomcat_group }}"
+        home: "{{ tomcat_base }}"
+        shell: /bin/false
+        system: yes
+        create_home: no
+      tags: [tomcat, user]
+
+    # ============================================
+    # 4. TOMCAT INSTALLATION
+    # ============================================
+    - name: Create Tomcat base directory
+      file:
+        path: "{{ tomcat_base }}"
+        state: directory
+        owner: "{{ tomcat_user }}"
+        group: "{{ tomcat_group }}"
+        mode: '0755'
+      tags: [tomcat, install]
+
+    - name: Create Tomcat log directory
+      file:
+        path: "{{ tomcat_log }}"
+        state: directory
+        owner: "{{ tomcat_user }}"
+        group: "{{ tomcat_group }}"
+        mode: '0755'
+      tags: [tomcat, install]
+
+    - name: Download Tomcat archive
+      get_url:
+        url: "https://archive.apache.org/dist/tomcat/tomcat-{{ tomcat_major_version }}/v{{ tomcat_version }}/bin/apache-tomcat-{{ tomcat_version }}.tar.gz"
+        dest: "/tmp/apache-tomcat-{{ tomcat_version }}.tar.gz"
+        mode: '0644'
+      register: download_tomcat
+      until: download_tomcat is succeeded
+      retries: 3
+      delay: 5
+      tags: [tomcat, install, download]
+
+    - name: Extract Tomcat archive
+      unarchive:
+        src: "/tmp/apache-tomcat-{{ tomcat_version }}.tar.gz"
+        dest: "{{ tomcat_base }}"
+        remote_src: yes
+        owner: "{{ tomcat_user }}"
+        group: "{{ tomcat_group }}"
+        mode: '0755'
+      tags: [tomcat, install]
+
+    - name: Create symlink to Tomcat home
+      file:
+        src: "{{ tomcat_base }}/apache-tomcat-{{ tomcat_version }}"
+        dest: "{{ tomcat_home }}"
+        state: link
+        owner: "{{ tomcat_user }}"
+        group: "{{ tomcat_group }}"
+        force: yes
+      tags: [tomcat, install]
+
+    - name: Remove downloaded archive
+      file:
+        path: "/tmp/apache-tomcat-{{ tomcat_version }}.tar.gz"
+        state: absent
+      tags: [tomcat, install, cleanup]
+
+    # ============================================
+    # 5. TOMCAT CONFIGURATION
+    # ============================================
+    - name: Set permissions on Tomcat directories
+      file:
+        path: "{{ tomcat_home }}"
+        state: directory
+        owner: "{{ tomcat_user }}"
+        group: "{{ tomcat_group }}"
+        mode: '0755'
+        recurse: yes
+      tags: [tomcat, config, permissions]
+
+    - name: Set execute permissions on bin scripts
+      file:
+        path: "{{ tomcat_home }}/bin"
+        state: directory
+        mode: '0755'
+        recurse: yes
+      tags: [tomcat, config, permissions]
+
+    - name: Create tomcat systemd service file
+      template:
+        src: templates/tomcat.service.j2
+        dest: /etc/systemd/system/tomcat.service
+        mode: '0644'
+      notify:
+        - reload systemd
+        - restart tomcat
+      tags: [tomcat, config, service]
+
+    # ============================================
+    # 6. TOMCAT CONFIG FILES
+    # ============================================
+
+    - name: Configure tomcat-users.xml
+      template:
+        src: templates/tomcat-users.xml.j2
+        dest: "{{ tomcat_home }}/conf/tomcat-users.xml"
+        owner: "{{ tomcat_user }}"
+        group: "{{ tomcat_group }}"
+        mode: '0644'
+      notify: restart tomcat
+      tags: [tomcat, config, security]
+
+    # ============================================
+    # 7. SECURITY HARDENING
+    # ============================================
+    # - name: Remove default webapps
+    #   file:
+    #     path: "{{ tomcat_home }}/webapps/{{ item }}"
+    #     state: absent
+    #   loop:
+    #     - docs
+    #     - examples
+    #     - host-manager
+    #     - manager
+    #     - ROOT
+    #   when: tomcat_remove_default_webapps | default(true)
+    #   tags: [tomcat, security]
+
+    # - name: Ensure only tomcat user can read conf directory
+    #   file:
+    #     path: "{{ tomcat_home }}/conf"
+    #     state: directory
+    #     owner: "{{ tomcat_user }}"
+    #     group: "{{ tomcat_group }}"
+    #     mode: '0750'
+    #   tags: [tomcat, security]
+
+    # ============================================
+    # 8. FIREWALL CONFIGURATION
+    # ============================================
+    - name: Enable and start firewalld
+      service:
+        name: firewalld
+        state: started
+        enabled: yes
+      when: ansible_facts['os_family'] == 'RedHat' and tomcat_configure_firewall | default(true)
+      tags: [firewall]
+
+    - name: Open Tomcat ports in firewall
+      firewalld:
+        port: "{{ item }}/tcp"
+        permanent: yes
+        state: enabled
+        immediate: yes
+      loop:
+        - "{{ tomcat_port }}"
+        - "{{ tomcat_shutdown_port }}"
+        - "{{ tomcat_ajp_port }}"
+        - "{{ tomcat_ssl_port }}"
+      when: ansible_facts['os_family'] == 'RedHat' and tomcat_configure_firewall | default(true)
+      tags: [firewall]
+
+    # ============================================
+    # 9. SERVICE MANAGEMENT
+    # ============================================
+    - name: Enable and start Tomcat service
+      systemd:
+        name: tomcat
+        state: started
+        enabled: yes
+        daemon_reload: yes
+      tags: [tomcat, service]
+
+    - name: Wait for Tomcat to start
+      uri:
+        url: "http://localhost:{{ tomcat_port }}"
+        status_code: 200
+        timeout: 60
+      register: tomcat_status
+      until: tomcat_status.status == 200
+      retries: 10
+      delay: 5
+      tags: [tomcat, service, health]
+
+    # ============================================
+    # 10. VERIFICATION
+    # ============================================
+    - name: Check Tomcat version
+      command: "{{ tomcat_home }}/bin/version.sh"
+      register: tomcat_version_output
+      changed_when: false
+      tags: [tomcat, info, verify]
+
+    - name: Display Tomcat version
+      debug:
+        var: tomcat_version_output.stdout_lines
+      tags: [tomcat, info, verify]
+
+    - name: Verify Tomcat is running
+      uri:
+        url: "http://localhost:{{ tomcat_port }}"
+        return_content: yes
+      register: tomcat_running
+      changed_when: false
+      tags: [tomcat, info, verify]
+
+    - name: Display Tomcat status
+      debug:
+        msg: "Tomcat is running and accessible at http://{{ ansible_host }}:{{ tomcat_port }}"
+      when: tomcat_running.status == 200
+      tags: [tomcat, info, verify]
+
+  handlers:
+    - name: restart tomcat
+      systemd:
+        name: tomcat
+        state: restarted
+
+    - name: reload systemd
+      systemd:
+        daemon_reload: yes
+
+  post_tasks:
+    - name: Display deployment summary
+      debug:
+        msg: |
+          Tomcat Deployment Summary:
+          =========================
+          Tomcat Version: {{ tomcat_version }}
+          Tomcat Home: {{ tomcat_home }}
+          Tomcat Port: {{ tomcat_port }}
+          Java Version: {{ java_package }}
+          
+          Access URLs:
+          - Main: http://{{ ansible_host }}:{{ tomcat_port }}
+          - Manager: http://{{ ansible_host }}:{{ tomcat_port }}/manager/html
+          - Host Manager: http://{{ ansible_host }}:{{ tomcat_port }}/host-manager/html
+          
+          Manager Credentials:
+          - Username: {{ tomcat_manager_user }}
+          - Password: {{ tomcat_manager_password }}
+          
+          Service Status: {{ 'RUNNING' if tomcat_running.status == 200 else 'NOT RUNNING' }}

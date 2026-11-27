@@ -1,0 +1,242 @@
+# Tomcat Ansible Inventory Example
+# 
+# This file provides examples of how to configure your inventory
+# for deploying Tomcat with Ansible.
+#
+# Usage:
+#   cp inventory.example inventory
+#   Edit inventory file with your server details
+#   ansible-playbook -i inventory app-tomcat.yml
+
+# ============================================
+# EXAMPLE 1: Single Server
+# ============================================
+#
+# [tomcat_servers]
+# tomcat01.example.com ansible_host=192.168.1.100
+#
+# [tomcat_servers:vars]
+# ansible_user=ubuntu
+# ansible_ssh_private_key_file=~/.ssh/id_rsa
+
+
+# ============================================
+# EXAMPLE 2: Multiple Servers
+# ============================================
+#
+# [tomcat_servers]
+# tomcat01.example.com ansible_host=192.168.1.101
+# tomcat02.example.com ansible_host=192.168.1.102
+# tomcat03.example.com ansible_host=192.168.1.103
+#
+# [tomcat_servers:vars]
+# ansible_user=ubuntu
+# ansible_ssh_private_key_file=~/.ssh/id_rsa
+
+
+# ============================================
+# EXAMPLE 3: Production Environment
+# ============================================
+#
+# [production:children]
+# tomcat_servers
+#
+# [tomcat_servers]
+# prod-tomcat01.example.com ansible_host=10.0.1.101
+# prod-tomcat02.example.com ansible_host=10.0.1.102
+#
+# [tomcat_servers:vars]
+# ansible_user=deploy
+# ansible_ssh_private_key_file=~/.ssh/production_key
+# ansible_become=true
+# ansible_become_method=sudo
+# ansible_become_user=root
+#
+# # Production-specific settings
+# tomcat_version=10.1.20
+# tomcat_port=8080
+# tomcat_xms=2048m
+# tomcat_xmx=4096m
+# tomcat_manager_enabled=false  # Disable manager in production
+# tomcat_remove_default_webapps=true
+
+
+# ============================================
+# EXAMPLE 4: Development Environment
+# ============================================
+#
+# [development:children]
+# tomcat_servers
+#
+# [tomcat_servers]
+# dev-tomcat.example.com ansible_host=192.168.1.200
+#
+# [tomcat_servers:vars]
+# ansible_user=vagrant
+# ansible_password=vagrant
+# ansible_become=true
+# ansible_become_method=sudo
+# ansible_become_user=root
+#
+# # Development-specific settings
+# tomcat_version=10.1.20
+# tomcat_port=8080
+# tomcat_xms=512m
+# tomcat_xmx=1024m
+# tomcat_manager_enabled=true
+# tomcat_manager_user=admin
+# tomcat_manager_password=admin
+# tomcat_remove_default_webapps=false
+
+
+# ============================================
+# EXAMPLE 5: Mixed Environments
+# ============================================
+#
+# [production:children]
+# prod_tomcat
+#
+# [staging:children]
+# staging_tomcat
+#
+# [development:children]
+# dev_tomcat
+#
+# [prod_tomcat]
+# prod-tomcat01.example.com ansible_host=10.0.1.101
+# prod-tomcat02.example.com ansible_host=10.0.1.102
+#
+# [prod_tomcat:vars]
+# tomcat_version=10.1.20
+# tomcat_xms=2048m
+# tomcat_xmx=4096m
+# tomcat_manager_enabled=false
+#
+# [staging_tomcat]
+# staging-tomcat.example.com ansible_host=10.0.2.101
+#
+# [staging_tomcat:vars]
+# tomcat_version=10.1.20
+# tomcat_xms=1024m
+# tomcat_xmx=2048m
+# tomcat_manager_enabled=true
+#
+# [dev_tomcat]
+# dev-tomcat.example.com ansible_host=192.168.1.200
+#
+# [dev_tomcat:vars]
+# tomcat_version=10.1.20
+# tomcat_xms=512m
+# tomcat_xmx=1024m
+# tomcat_manager_enabled=true
+# tomcat_remove_default_webapps=false
+
+
+# ============================================
+# EXAMPLE 6: With SSL Configuration
+# ============================================
+#
+# [tomcat_servers]
+# tomcat.example.com ansible_host=192.168.1.100
+#
+# [tomcat_servers:vars]
+# ansible_user=ubuntu
+# ansible_ssh_private_key_file=~/.ssh/id_rsa
+#
+# # SSL-specific settings
+# tomcat_enable_ssl=true
+# tomcat_ssl_port=8443
+# tomcat_ssl_certificate_keystore_file=/etc/ssl/keystores/tomcat.jks
+# tomcat_ssl_certificate_keystore_pass=changeit
+# tomcat_ssl_certificate_key_alias=tomcat
+# tomcat_ssl_certificate_key_pass=changeit
+
+
+# ============================================
+# EXAMPLE 7: With Proxy Configuration
+# ============================================
+#
+# [tomcat_servers]
+# tomcat.example.com ansible_host=192.168.1.100
+#
+# [tomcat_servers:vars]
+# ansible_user=ubuntu
+# ansible_ssh_private_key_file=~/.ssh/id_rsa
+#
+# # Proxy settings (e.g., behind Nginx or Apache)
+# tomcat_behind_proxy=true
+# tomcat_proxy_name=proxy.example.com
+# tomcat_proxy_port=443
+# tomcat_proxy_scheme=https
+
+
+# ============================================
+# EXAMPLE 8: Using Dynamic Inventory
+# ============================================
+#
+# For cloud environments (AWS, Azure, GCP), you can use dynamic inventory scripts.
+# 
+# Example for AWS:
+#   ansible-playbook -i aws_ec2.yml app-tomcat.yml
+#
+# Example for Azure:
+#   ansible-playbook -i azure_rm.py app-tomcat.yml
+#
+# See: https://docs.ansible.com/ansible/latest/user_guide/intro_dynamic_inventory.html
+
+
+# ============================================
+# EXAMPLE 9: With Custom Variables
+# ============================================
+#
+# [tomcat_servers]
+# tomcat.example.com ansible_host=192.168.1.100
+#
+# [tomcat_servers:vars]
+# ansible_user=ubuntu
+# ansible_ssh_private_key_file=~/.ssh/id_rsa
+#
+# # Custom Tomcat settings
+# tomcat_version=9.0.85
+# tomcat_port=8080
+# java_package=openjdk-11-jdk
+# tomcat_xms=1024m
+# tomcat_xmx=2048m
+#
+# # Custom JVM options
+# tomcat_jvm_options:
+#   - "-XX:+UseG1GC"
+#   - "-XX:MaxGCPauseMillis=200"
+#
+# # Custom connector settings
+# tomcat_connector_max_threads: 300
+# tomcat_connector_min_spare_threads: 15
+
+
+# ============================================
+# REAL INVENTORY EXAMPLE
+# ============================================
+#
+# Uncomment and modify the following for your actual deployment:
+
+[tomcat_servers]
+# tomcat01.example.com ansible_host=192.168.1.100
+# tomcat02.example.com ansible_host=192.168.1.101
+
+[tomcat_servers:vars]
+# ansible_user=ubuntu
+# ansible_ssh_private_key_file=~/.ssh/id_rsa
+# ansible_become=true
+# ansible_become_method=sudo
+# ansible_become_user=root
+
+# Tomcat configuration
+tomcat_version=10.1.20
+tomcat_port=8080
+java_package=openjdk-17-jdk
+tomcat_xms=512m
+tomcat_xmx=1024m
+
+# Security settings
+tomcat_manager_enabled=false
+tomcat_remove_default_webapps=true

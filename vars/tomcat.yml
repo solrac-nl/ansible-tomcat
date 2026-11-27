@@ -1,0 +1,148 @@
+---
+# Tomcat Configuration Variables
+# This file contains all configurable variables for Tomcat deployment
+
+# ============================================
+# TOMCAT VERSION
+# ============================================
+tomcat_version: "10.1.61"
+tomcat_major_version: "{{ tomcat_version.split('.')[0] }}"
+
+# Available versions:
+# - 10.1.x (latest stable - Jakarta EE 10)
+# - 9.0.x (Jakarta EE 9)
+# - 8.5.x (Java EE 8)
+
+# ============================================
+# TOMCAT USER AND GROUP
+# ============================================
+tomcat_user: "tomcat"
+tomcat_group: "tomcat"
+tomcat_base: "/opt/tomcat"
+tomcat_home: "/opt/tomcat/current"
+
+# ============================================
+# JAVA CONFIGURATION
+# ============================================
+java_package: "openjdk-17-jdk"
+java_home: "/usr/lib/jvm/java-17-openjdk-arm64"
+
+# For different Java versions:
+# - OpenJDK 17: "openjdk-17-jdk"
+# - OpenJDK 11: "openjdk-11-jdk"
+# - OpenJDK 8: "openjdk-8-jdk"
+# - Oracle JDK: Use manual installation
+
+# ============================================
+# TOMCAT PORTS
+# ============================================
+tomcat_port: 8080
+tomcat_shutdown_port: 8005
+tomcat_ajp_port: 8009
+tomcat_ssl_port: 8443
+
+# ============================================
+# TOMCAT MEMORY SETTINGS
+# ============================================
+tomcat_xms: "512m"        # Initial heap size
+tomcat_xmx: "1024m"       # Maximum heap size
+tomcat_max_perm_size: "256m"  # Permanent generation size (for Java 7 and earlier)
+
+# JVM Options
+tomcat_jvm_options: []
+# Example:
+# tomcat_jvm_options:
+#   - "-XX:+UseG1GC"
+#   - "-XX:MaxGCPauseMillis=200"
+#   - "-Djava.security.egd=file:/dev/./urandom"
+
+# ============================================
+# TOMCAT CONNECTOR CONFIGURATION
+# ============================================
+tomcat_connector_max_threads: 200
+tomcat_connector_min_spare_threads: 10
+tomcat_connector_accept_count: 100
+tomcat_connector_connection_timeout: 20000
+tomcat_connector_keepalive_timeout: 15000
+
+# ============================================
+# SSL CONFIGURATION
+# ============================================
+tomcat_enable_ssl: false
+
+# SSL Certificate configuration (only used if tomcat_enable_ssl is true)
+tomcat_ssl_certificate_keystore_file: ""
+tomcat_ssl_certificate_keystore_pass: ""
+tomcat_ssl_certificate_key_alias: ""
+tomcat_ssl_certificate_key_pass: ""
+
+# Self-signed certificate settings
+tomcat_ssl_generate_self_signed: false
+tomcat_ssl_days_valid: 365
+tomcat_ssl_country: "US"
+tomcat_ssl_state: "California"
+tomcat_ssl_locality: "San Francisco"
+tomcat_ssl_organization: "My Company"
+tomcat_ssl_organizational_unit: "IT"
+tomcat_ssl_common_name: "tomcat.example.com"
+
+# ============================================
+# TOMCAT MANAGER
+# ============================================
+tomcat_manager_enabled: true
+tomcat_manager_user: "admin"
+tomcat_manager_password: "admin123"  # Change this in production!
+tomcat_manager_role: "manager-gui,admin-gui"
+
+# ============================================
+# TOMCAT ADMIN USER
+# ============================================
+tomcat_admin_user: "admin"
+tomcat_admin_password: "admin123"  # Change this in production!
+tomcat_admin_role: "admin-gui"
+
+# ============================================
+# SECURITY SETTINGS
+# ============================================
+tomcat_remove_default_webapps: true
+
+# ============================================
+# PROXY CONFIGURATION
+# ============================================
+tomcat_behind_proxy: false
+tomcat_proxy_name: ""
+tomcat_proxy_port: "443"
+tomcat_proxy_scheme: "https"
+
+# ============================================
+# FIREWALL CONFIGURATION
+# ============================================
+tomcat_configure_firewall: true
+
+# ============================================
+# LOGGING CONFIGURATION
+# ============================================
+tomcat_logging_level: "INFO"
+tomcat_access_log_enabled: true
+tomcat_access_log_pattern: "common"
+
+# ============================================
+# CATALINA OPTS
+# ============================================
+tomcat_catalina_opts: ""
+# Example: "-Dcatalina.base={{ tomcat_home }} -Dcatalina.home={{ tomcat_home }} -Djava.io.tmpdir={{ tomcat_home }}/temp"
+
+# ============================================
+# TOMCAT DIRECTORIES
+# ============================================
+tomcat_lib_dir: "{{ tomcat_home }}/lib"
+tomcat_conf_dir: "{{ tomcat_home }}/conf"
+tomcat_webapps_dir: "{{ tomcat_home }}/webapps"
+tomcat_logs_dir: "{{ tomcat_home }}/logs"
+tomcat_temp_dir: "{{ tomcat_home }}/temp"
+tomcat_work_dir: "{{ tomcat_home }}/work"
+
+# ============================================
+# Download settings
+# ============================================
+tomcat_download_url: "https://archive.apache.org/dist/tomcat/tomcat-{{ tomcat_major_version }}/v{{ tomcat_version }}/bin/apache-tomcat-{{ tomcat_version }}.tar.gz"
